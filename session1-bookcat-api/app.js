@@ -1,6 +1,14 @@
 const express = require("express");
 const sql = require("mssql"); // new line
 const app = express();
+require ("dotenv").config();
+
+console.log(process.env.DB_USER);
+console.log(process.env.DB_PASSWORD);
+console.log(process.env.DB_SERVER);
+console.log(process.env.DB_DATABASE);
+
+
 app.get("/categories", (req, res) => {
   res.json([
     { id: 1, name: "Fiction" },
@@ -14,11 +22,11 @@ app.get("/", (req, res) => {
 app.get("/db-test", async (req, res) => {
   try {
     const pool = await sql.connect({
-      server: "localhost",
-      port: 1433,
-      database: "NPBookstore",
-      user: "jadon",
-      password: "11M675272p08",
+      server: process.env.DB_SERVER || "localhost",
+      port: Number(process.env.DB_PORT || 1433),
+      database: process.env.DB_DATABASE,
+      user: process.env.DB_USER,
+      password: process.env.DB_PASSWORD,
       options: { trustServerCertificate: true },
     });
     const result = await pool
