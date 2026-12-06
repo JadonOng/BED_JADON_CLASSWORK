@@ -4,20 +4,15 @@ const express = require("express");
 const sql = require("mssql"); // new line
 const Joi = require("joi");
 
+const bookController = require("./controllers/bookController");
+const bookCopyController = require("./controllers/bookCopyController");
+const authorController = require("./controllers/authorController");
+
 const copySchema = Joi.object({
   isbn: Joi.string().length(10).required(),
   copyNo: Joi.number().integer().min(1).required(),
 });
-const Config = {
-  server: process.env.DB_SERVER,
-  database: process.env.DB_DATABASE,
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
-  port: parseInt(process.env.DB_PORT) || 1433,
-  options: {
-    trustServerCertificate: true,
-  },
-};
+const dbConfig = require("./dbConfig");
 
 const app = express();
 require("dotenv").config();
@@ -25,11 +20,6 @@ require("dotenv").config();
 const port = 3000;
 
 app.use(express.json());
-
-console.log(process.env.DB_USER);
-console.log(process.env.DB_PASSWORD);
-console.log(process.env.DB_SERVER);
-console.log(process.env.DB_DATABASE);
 
 app.get("/categories", (req, res) => {
   res.json([
@@ -45,7 +35,7 @@ app.get("/", (req, res) => {
 
 app.get("/db-test", async (req, res) => {
   try {
-    const pool = await sql.connect(Config);
+    const pool = await sql.connect(dbConfig);
     const result = await pool
       .request()
       .query("SELECT COUNT(*) AS Total FROM Author");
@@ -57,26 +47,7 @@ app.get("/db-test", async (req, res) => {
 });
 //wk 4
 // Authors
-app.get("/authors", async (req, res) => {
-  let connection;
-  try {
-    connection = await sql.connect(Config);
-
-    const result = await connection
-      .request()
-      .query("select AuthorID, Name from Author");
-
-    console.log("Query result", result.recordset);
-
-    res.status(200).json(result.recordset);
-  } catch (error) {
-    console.error("error executing query", error);
-  } finally {
-    if (connection) {
-      await connection.close();
-    }
-  }
-});
+app.get("/authors", authorController.getAllAuthors);
 
 app.get("/authors/:id", async (req, res) => {
   const authorId = req.params.id;
@@ -109,7 +80,7 @@ app.post("/authors", async (req, res) => {
 
   let connection;
   try {
-    connection = await sql.connect(Config);
+    connection = await sql.connect(dbConfig);
     const request = connection.request();
     request.input("id", id);
     request.input("name", name);
@@ -140,7 +111,7 @@ app.put("/authors/:id", async (req, res) => {
 
   let connection;
   try {
-    connection = await sql.connect(Config);
+    connection = await sql.connect(dbConfig);
     const request = connection.request();
     request.input("id", authorId);
     request.input("name", name);
@@ -170,7 +141,7 @@ app.delete("/authors/:id", async (req, res) => {
 
   let connection;
   try {
-    connection = await sql.connect(Config);
+    connection = await sql.connect(dbConfig);
 
     const request = connection.request();
     request.input("id", sql.Int, authorId);
@@ -197,7 +168,7 @@ app.delete("/authors/:id", async (req, res) => {
 app.get("/publishers", async (req, res) => {
   let connection;
   try {
-    connection = await sql.connect(Config);
+    connection = await sql.connect(dbConfig);
 
     const result = await connection
       .request()
@@ -220,7 +191,7 @@ app.get("/publishers/:id", async (req, res) => {
 
   let connection;
   try {
-    connection = await sql.connect(Config);
+    connection = await sql.connect(dbConfig);
 
     const request = connection.request();
     request.input("id", sql.Int, authorId);
@@ -246,7 +217,7 @@ app.post("/publishers", async (req, res) => {
 
   let connection;
   try {
-    connection = await sql.connect(Config);
+    connection = await sql.connect(dbConfig);
     const request = connection.request();
     request.input("id", id);
     request.input("name", name);
@@ -277,7 +248,7 @@ app.put("/publishers/:id", async (req, res) => {
 
   let connection;
   try {
-    connection = await sql.connect(Config);
+    connection = await sql.connect(dbConfig);
     const request = connection.request();
     request.input("id", publisherId);
     request.input("name", name);
@@ -309,7 +280,7 @@ app.delete("/publishers/:id", async (req, res) => {
 
   let connection;
   try {
-    connection = await sql.connect(Config);
+    connection = await sql.connect(dbConfig);
 
     const request = connection.request();
     request.input("id", sql.Int, publisherId);
@@ -334,125 +305,16 @@ app.delete("/publishers/:id", async (req, res) => {
 
 //wk 6
 
-async function checkAvailable(isbn, copyNo) {
-  let connection;
-  try {
-    connection = await sql.connect(Config);
-    const result = await connection
-      .request()
-      .input("isbn", sql.Char(10), isbn)
-      .input("copyNo", sql.TinyInt, copyNo)
-      .query(
-        "SELECT Status FROM BookCopy WHERE ISBN = @isbn AND CopyNo = @copyNo",
-      );
-    if (result.recordset.length === 0) return null;
-    return result.recordset[0].Status === "D";
-  } finally {
-    if (connection) await connection.close();
-  }
-}
+app.put("/books/:isbn/copies/:copyNo/rent", bookCopyController.rentCopy);
 
-async function markRented(isbn, copyNo) {
-  let connection;
-  try {
-    connection = await sql.connect(Config);
-    await connection
-      .request()
-      .input("isbn", sql.Char(10), isbn)
-      .input("copyNo", sql.TinyInt, copyNo)
-      .query(
-        "UPDATE BookCopy SET Status = 'M' WHERE ISBN = @isbn AND CopyNo = @copyNo",
-      );
-  } finally {
-    if (connection) await connection.close();
-  }
-}
+app.put("/books/:isbn/copies/:copyNo/return", bookCopyController.returnCopy);
 
-async function markReturned(isbn, copyNo) {
-  let connection;
-  try {
-    connection = await sql.connect(Config);
-    await connection
-      .request()
-      .input("isbn", sql.Char(10), isbn)
-      .input("copyNo", sql.TinyInt, copyNo)
-      .query(
-        "UPDATE BookCopy SET Status = 'D' WHERE ISBN = @isbn AND CopyNo = @copyNo",
-      );
-  } finally {
-    if (connection) await connection.close();
-  }
-}
-
-app.put("/books/:isbn/copies/:copyNo/rent", async (req, res) => {
-  //const isbn = req.params.isbn;
-  //const copyNo = parseInt(req.params.copyNo);
-  const { error, value } = copySchema.validate(req.params);
-  if (error) return res.status(400).json({ error: error.details[0].message });
-  const isbn = value.isbn;
-  const copyNo = value.copyNo;
-
-  try {
-    const available = await checkAvailable(isbn, copyNo);
-    if (available === null) return res.status(404).json({ error: "Not found" });
-    if (available === false)
-      return res.status(409).json({ error: "Copy is already rented" });
-    await markRented(isbn, copyNo);
-    res.status(200).json({ ISBN: isbn, copyNo: copyNo, Status: "M" });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Server error" });
-  }
-});
-
-app.put("/books/:isbn/copies/:copyNo/return", async (req, res) => {
-  const { error, value } = copySchema.validate(req.params);
-  if (error) return res.status(400).json({ error: error.details[0].message });
-  try {
-    const available = await checkAvailable(value.isbn, value.copyNo);
-    if (available === null) return res.status(404).json({ error: "Not found" });
-    if (available === true)
-      return res.status(409).json({ error: "Copy is not rented" });
-    await markReturned(value.isbn, value.copyNo);
-    res
-      .status(200)
-      .json({ ISBN: value.isbn, copyNo: value.copyNo, Status: "D" });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Server error" });
-  }
-});
-
-app.get("/books/:isbn/copies/:copyNo", async (req, res) => {
-  console.log(req.params.isbn);
-  console.log(req.params.copyNo);
-
-  let connection;
-
-  try {
-    connection = await sql.connect(Config);
-    const request = connection.request();
-    request.input("isbn", sql.Char(10), req.params.isbn);
-    request.input("copyNo", sql.Int, req.params.copyNo);
-    const result = await request.query(
-      "SELECT ISBN, CopyNo FROM BookCopy WHERE ISBN=@isbn AND CopyNo=@copyNo",
-    );
-
-    res.status(200).json(result.recordset[0]);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Not found" });
-  } finally {
-    if (connection) {
-      await connection.close();
-    }
-  }
-});
+app.get("/books/:isbn/copies/:copyNo", bookCopyController.displayISBNandCopyNo);
 
 app.put("/books/:isbn/copies/:copyNo", async (req, res) => {
   let connection;
   try {
-    connection = await sql.connect(Config);
+    connection = await sql.connect(dbConfig);
     const request = connection.request();
     request.input("isbn", sql.Char(10), req.params.isbn);
     request.input("copyNo", sql.TinyInt, req.params.copyNo);
@@ -476,7 +338,7 @@ app.put("/books/:isbn/copies/:copyNo", async (req, res) => {
 app.delete("/books/:isbn/copies/:copyNo", async (req, res) => {
   let connection;
   try {
-    connection = await sql.connect(Config);
+    connection = await sql.connect(dbConfig);
     const request = connection.request();
     request.input("isbn", sql.Char(10), req.params.isbn);
     request.input("copyNo", sql.TinyInt, req.params.copyNo);
@@ -496,90 +358,11 @@ app.delete("/books/:isbn/copies/:copyNo", async (req, res) => {
 });
 
 //search
-app.get("/books", async (req, res) => {
-  const { title } = req.query;
-  let connection;
-  try {
-    connection = await sql.connect(Config);
-    const request = connection.request();
-    let query =
-      "SELECT ISBN, Title, YearPublish, PublisherID, BookCat FROM Book";
-    if (title) {
-      query += " WHERE Title LIKE '%' + @title + '%'";
-      request.input("title", sql.VarChar(200), title);
-    }
-    const result = await request.query(query);
-    res.status(200).json(result.recordset);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Server error" });
-  } finally {
-    if (connection) await connection.close();
-  }
-});
+app.get("/books", bookController.searchBooks);
 
-app.get("/books/:isbn", async (req, res) => {
-  let connection;
-  try {
-    connection = await sql.connect(Config);
-    const request = connection.request();
-    request.input("isbn", sql.Char(10), req.params.isbn);
-    const result = await request.query("SELECT * FROM Book WHERE ISBN = @isbn");
-    if (result.recordset.length === 0) {
-      return res.status(404).json({ error: "Not found" });
-    }
-    res.status(200).json(result.recordset[0]);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Database error" });
-  } finally {
-    if (connection) await connection.close();
-  }
-});
+app.get("/books/:isbn", bookController.displayBookbyISBN);
 
-app.post("/books", async (req, res) => {
-  const { isbn, title, yearPublish, publisherId, bookCat, authorId } = req.body;
-  let connection;
-  let transaction;
-  try {
-    connection = await sql.connect(Config);
-    transaction = new sql.Transaction(connection);
-    await transaction.begin();
-
-    const bookRequest = transaction.request();
-    bookRequest.input("isbn", sql.Char(10), isbn);
-    bookRequest.input("title", sql.VarChar(200), title);
-    bookRequest.input("yearPublish", sql.Char(4), yearPublish);
-    bookRequest.input("publisherId", sql.SmallInt, publisherId);
-    bookRequest.input("bookCat", sql.Char(2), bookCat);
-    const bookResult = await bookRequest.query(
-      "INSERT INTO Book (ISBN, Title, YearPublish, PublisherID, BookCat) " +
-        "OUTPUT INSERTED.* VALUES (@isbn, @title, @yearPublish, @publisherId, @bookCat)",
-    );
-
-    const authorRequest = transaction.request();
-    authorRequest.input("isbn", sql.Char(10), isbn);
-    authorRequest.input("authorId", sql.SmallInt, authorId);
-    await authorRequest.query(
-      "INSERT INTO BookAuthor (ISBN, AuthorID) VALUES (@isbn, @authorId)",
-    );
-
-    await transaction.commit();
-    res.status(201).json(bookResult.recordset[0]);
-  } catch (err) {
-    console.error(err);
-    if (transaction) {
-      try {
-        await transaction.rollback();
-      } catch (rollbackErr) {
-        console.error(rollbackErr);
-      }
-    }
-    res.status(500).json({ error: "Database error" });
-  } finally {
-    if (connection) await connection.close();
-  }
-});
+app.post("/books", bookController.addBooks);
 
 app.listen(port, () => {
   console.log(`bookcat-api listening on http://localhost:${port}`);
