@@ -98,8 +98,8 @@ async function deleteAuthor(id) {
     const result = await request.query(
       "delete from Author where AuthorID = @id",
     );
-    return result.recordset[0];
-    
+    return result.rowsAffected[0];
+
   } finally {
     if (connection) {
       await connection.close();

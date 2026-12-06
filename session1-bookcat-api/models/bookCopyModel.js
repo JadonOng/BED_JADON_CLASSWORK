@@ -100,7 +100,7 @@ async function deleteBook(isbn, copyNo) {
     const result = await request.query(
       "DELETE FROM BookCopy WHERE ISBN = @isbn AND CopyNo = @copyNo",
     );
-    return result.recordset[0];
+    return result.rowsAffected[0];
   } finally {
     if (connection) await connection.close();
   }
