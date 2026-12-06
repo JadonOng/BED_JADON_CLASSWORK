@@ -24,11 +24,11 @@ async function returnCopy(req,res) {
     const { error, value } = copySchema.validate(req.params);
   if (error) return res.status(400).json({ error: error.details[0].message });
   try {
-    const available = await checkAvailable(value.isbn, value.copyNo);
+    const available = await bookCopyModel.checkAvailable(value.isbn, value.copyNo);
     if (available === null) return res.status(404).json({ error: "Not found" });
     if (available === true)
       return res.status(409).json({ error: "Copy is not rented" });
-    await markReturned(value.isbn, value.copyNo);
+    await bookCopyModel.markReturned(value.isbn, value.copyNo);
     res
       .status(200)
       .json({ ISBN: value.isbn, copyNo: value.copyNo, Status: "D" });
@@ -43,10 +43,12 @@ async function displayISBNandCopyNo(req,res) {
   try {
     const book = await bookCopyModel.displayISBNandCopyNo(isbn,copyNo)
 
+    if (!book) return res.status(404).json({error: "Not Found"});
+
     res.status(200).json(book);
   } catch (err) {
     console.error(err);
-    res.status(500).json({ error: "Not found" });
+    res.status(500).json({ error: "Database error" });
   }
 }
 

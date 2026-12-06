@@ -54,7 +54,7 @@ app.get("/authors/:id", async (req, res) => {
 
   let connection;
   try {
-    connection = await sql.connect(Config);
+    connection = await sql.connect(dbConfig);
 
     const request = connection.request();
     request.input("id", sql.Int, authorId);
@@ -311,51 +311,9 @@ app.put("/books/:isbn/copies/:copyNo/return", bookCopyController.returnCopy);
 
 app.get("/books/:isbn/copies/:copyNo", bookCopyController.displayISBNandCopyNo);
 
-app.put("/books/:isbn/copies/:copyNo", async (req, res) => {
-  let connection;
-  try {
-    connection = await sql.connect(dbConfig);
-    const request = connection.request();
-    request.input("isbn", sql.Char(10), req.params.isbn);
-    request.input("copyNo", sql.TinyInt, req.params.copyNo);
-    request.input("rentalRate", sql.SmallMoney, req.body.rentalRate);
-    const result = await request.query(
-      "UPDATE BookCopy SET RentalRate = @rentalRate OUTPUT INSERTED.* " +
-        "WHERE ISBN = @isbn AND CopyNo = @copyNo",
-    );
-    if (result.rowsAffected[0] === 0) {
-      return res.status(404).json({ error: "Not found" });
-    }
-    res.status(200).json(result.recordset[0]);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Database error" });
-  } finally {
-    if (connection) await connection.close();
-  }
-});
+app.put("/books/:isbn/copies/:copyNo", bookCopyController.updateRate);
 
-app.delete("/books/:isbn/copies/:copyNo", async (req, res) => {
-  let connection;
-  try {
-    connection = await sql.connect(dbConfig);
-    const request = connection.request();
-    request.input("isbn", sql.Char(10), req.params.isbn);
-    request.input("copyNo", sql.TinyInt, req.params.copyNo);
-    const result = await request.query(
-      "DELETE FROM BookCopy WHERE ISBN = @isbn AND CopyNo = @copyNo",
-    );
-    if (result.rowsAffected[0] === 0) {
-      return res.status(404).json({ error: "Not found" });
-    }
-    res.status(204).send();
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Database error" });
-  } finally {
-    if (connection) await connection.close();
-  }
-});
+app.delete("/books/:isbn/copies/:copyNo", bookCopyController.deleteBook);
 
 //search
 app.get("/books", bookController.searchBooks);
