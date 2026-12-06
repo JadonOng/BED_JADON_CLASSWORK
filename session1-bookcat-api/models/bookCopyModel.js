@@ -17,7 +17,7 @@ async function checkAvailable(isbn, copyNo) {
   } finally {
     if (connection) await connection.close();
   }
-};
+}
 
 async function markRented(isbn, copyNo) {
   let connection;
@@ -33,7 +33,7 @@ async function markRented(isbn, copyNo) {
   } finally {
     if (connection) await connection.close();
   }
-};
+}
 
 async function markReturned(isbn, copyNo) {
   let connection;
@@ -49,7 +49,7 @@ async function markReturned(isbn, copyNo) {
   } finally {
     if (connection) await connection.close();
   }
-};
+}
 
 async function displayISBNandCopyNo(isbn, copyNo) {
   let connection;
@@ -69,10 +69,10 @@ async function displayISBNandCopyNo(isbn, copyNo) {
       await connection.close();
     }
   }
-};
+}
 
-async function updateRate(isbn,copyNo, rentalRate) {
-    let connection;
+async function updateRate(isbn, copyNo, rentalRate) {
+  let connection;
   try {
     connection = await sql.connect(dbConfig);
     const request = connection.request();
@@ -88,10 +88,10 @@ async function updateRate(isbn,copyNo, rentalRate) {
   } finally {
     if (connection) await connection.close();
   }
-};
+}
 
 async function deleteBook(isbn, copyNo) {
-    let connection;
+  let connection;
   try {
     connection = await sql.connect(dbConfig);
     const request = connection.request();
@@ -110,10 +110,11 @@ async function addCopy(isbn, copyNo, rentalRate) {
   let connection;
   try {
     connection = await sql.connect(dbConfig);
-    const result = await connection.request()
-      .input('isbn', sql.Char(10), isbn)
-      .input('copyNo', sql.TinyInt, copyNo)
-      .input('rentalRate', sql.SmallMoney, rentalRate)
+    const result = await connection
+      .request()
+      .input("isbn", sql.Char(10), isbn)
+      .input("copyNo", sql.TinyInt, copyNo)
+      .input("rentalRate", sql.SmallMoney, rentalRate)
       .query(`INSERT INTO BookCopy
                 (ISBN, CopyNo, RentalRate, Status, DateIn)
               OUTPUT INSERTED.*
@@ -125,4 +126,12 @@ async function addCopy(isbn, copyNo, rentalRate) {
   }
 }
 
-module.exports = {checkAvailable,markRented,markReturned,displayISBNandCopyNo,updateRate,deleteBook,addCopy};
+module.exports = {
+  checkAvailable,
+  markRented,
+  markReturned,
+  displayISBNandCopyNo,
+  updateRate,
+  deleteBook,
+  addCopy,
+};
