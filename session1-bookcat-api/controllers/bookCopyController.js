@@ -72,7 +72,7 @@ async function deleteBook(req,res) {
     const{isbn, copyNo} = req.params;
   try {
     const deleted = await bookCopyModel.deleteBook(isbn, copyNo)
-    if (result.rowsAffected[0] === 0) {
+    if (!deleted) {
       return res.status(404).json({ error: "Not found" });
     }
     res.status(204).send();
