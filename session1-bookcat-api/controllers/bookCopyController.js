@@ -1,5 +1,7 @@
 const bookCopyModel = require("../models/bookCopyModel");
 const copySchema = require("../validation/copySchema");
+const addCopySchema = require("../validation/addCopySchema");
+const bookModel = require("../models/bookModel");
 
 async function rentCopy(req, res) {
     const { error, value } = copySchema.validate(req.params);
@@ -82,4 +84,26 @@ async function deleteBook(req,res) {
   }
 };
 
-module.exports = {rentCopy,returnCopy, displayISBNandCopyNo, updateRate, deleteBook};
+async function createCopy(req, res) {
+  const body = req.body || {};            // no JSON body? still a 400
+  const { error, value } = addCopySchema.validate({
+    isbn: req.params.isbn,                // from the URL
+    copyNo: body.copyNo,                  // from the body
+    rentalRate: body.rentalRate,          // from the body
+  });
+  if (error) return res.status(400).json({ error: error.details[0].message });
+try {
+    const book = await bookModel.displayBookbyISBN(value.isbn);
+    if (book === null) return res.status(404).json({ error: 'Not found' });
+
+    const existing = await bookCopyModel.displayISBNandCopyNo(value.isbn, value.copyNo);
+    if (existing !== null) return res.status(409).json({ error: 'Copy already exists' });
+
+    const copy = await bookCopyModel.addCopy(value.isbn, value.copyNo, value.rentalRate);
+    res.status(201).json(copy);
+} catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Database error' });
+  }}
+
+module.exports = {rentCopy,returnCopy, displayISBNandCopyNo, updateRate, deleteBook, createCopy};

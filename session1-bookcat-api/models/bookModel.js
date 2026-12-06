@@ -28,7 +28,7 @@ async function displayBookbyISBN(isbn) {
     request.input("isbn", sql.Char(10), isbn);
     const result = await request.query("SELECT * FROM Book WHERE ISBN = @isbn");
 
-    return result.recordset[0];
+    return result.recordset[0] || null;
   } finally {
     if (connection) await connection.close();
   }    

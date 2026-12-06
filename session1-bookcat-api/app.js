@@ -208,6 +208,8 @@ app.put("/books/:isbn/copies/:copyNo", bookCopyController.updateRate);
 
 app.delete("/books/:isbn/copies/:copyNo", bookCopyController.deleteBook);
 
+app.post("/books/:isbn/copies", bookCopyController.createCopy)
+
 //search
 app.get("/books", bookController.searchBooks);
 

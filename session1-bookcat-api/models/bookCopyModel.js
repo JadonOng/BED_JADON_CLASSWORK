@@ -63,7 +63,7 @@ async function displayISBNandCopyNo(isbn, copyNo) {
       "SELECT ISBN, CopyNo FROM BookCopy WHERE ISBN=@isbn AND CopyNo=@copyNo",
     );
 
-    return result.recordset[0];
+    return result.recordset[0] || null;
   } finally {
     if (connection) {
       await connection.close();
@@ -106,4 +106,23 @@ async function deleteBook(isbn, copyNo) {
   }
 }
 
-module.exports = {checkAvailable,markRented,markReturned,displayISBNandCopyNo,updateRate,deleteBook};
+async function addCopy(isbn, copyNo, rentalRate) {
+  let connection;
+  try {
+    connection = await sql.connect(dbConfig);
+    const result = await connection.request()
+      .input('isbn', sql.Char(10), isbn)
+      .input('copyNo', sql.TinyInt, copyNo)
+      .input('rentalRate', sql.SmallMoney, rentalRate)
+      .query(`INSERT INTO BookCopy
+                (ISBN, CopyNo, RentalRate, Status, DateIn)
+              OUTPUT INSERTED.*
+              VALUES (@isbn, @copyNo, @rentalRate, 'D',
+                      CAST(GETDATE() AS date))`);
+    return result.recordset[0];
+  } finally {
+    if (connection) await connection.close();
+  }
+}
+
+module.exports = {checkAvailable,markRented,markReturned,displayISBNandCopyNo,updateRate,deleteBook,addCopy};
